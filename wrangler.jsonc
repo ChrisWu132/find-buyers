@@ -1,0 +1,19 @@
+{
+  "name": "find-buyers",
+  "main": "src/worker.js",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "anvolworks.com/find", "zone_name": "anvolworks.com" },
+    { "pattern": "anvolworks.com/find/*", "zone_name": "anvolworks.com" }
+  ],
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "4021", "simple": { "limit": 8, "period": 60 } }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "find-buyers", "database_id": "034139b3-8999-44b2-bc6b-0bfdb0851d1c" },
+    { "binding": "USAGE", "database_name": "tool-usage", "database_id": "10d5d232-0b42-4683-8913-3712e9c7bf19" }
+  ]
+}

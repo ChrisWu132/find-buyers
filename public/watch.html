@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your daily watch</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="/find/icon.png">
+<link rel="preload" href="/fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<style>.hero{padding:40px 0 0}.pitch{display:grid;grid-template-columns:1.15fr .85fr;gap:24px 64px;align-items:end;margin-bottom:40px}.two{display:grid;grid-template-columns:.8fr 1.2fr;gap:32px 64px}.stack>*+*{margin-top:12px}
+.desk{background:var(--desk);color:#f0eadd;border-radius:16px;padding:28px}.ask{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}.ask label{display:grid;gap:8px;font-size:15px;color:#cfc6b4}
+.ask input{width:100%;height:48px;padding:0 14px;border:0;border-radius:10px;background:#fcfaf5;color:var(--ink);font:500 16px/1 "Instrument Sans",sans-serif}.ask .btn{background:var(--sun);color:#25221c}.ask .btn:hover{background:#e6b23c}.ask .btn:disabled{opacity:.6;cursor:default}
+.say{margin:20px 0 0;color:#cfc6b4;font-size:15px}.hits{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}.hits li{background:#38332a;border-radius:10px;padding:16px 18px;display:grid;gap:6px}.hits q{quotes:none;font-size:17px;line-height:1.5}.hits p{font-size:14px;color:#cfc6b4}.hits b{color:var(--sun);font-weight:500}.hits a{color:#f0eadd}
+.more{margin-top:20px;padding-top:20px;border-top:1px solid rgba(240,234,221,.16);font-size:15px;color:#cfc6b4}.more a{color:var(--sun)}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:16px}.plan{background:var(--card);box-shadow:inset 0 0 0 1px var(--line);border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:12px}.plan b{font-size:34px;font-weight:500;letter-spacing:-.02em}.plan ul{margin:0 0 8px;padding:0;list-style:none;color:var(--soft)}.plan li{padding:9px 0;border-top:1px solid var(--line)}.plan .btn,.plan .code{margin-top:auto}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:32px 48px}.facts p{margin-top:4px}
+@media(max-width:860px){.pitch,.two,.plans,.facts,.ask{grid-template-columns:minmax(0,1fr)}.desk{padding:20px}}</style>
+<header class="wrap"><nav class="top" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="5" fill="#a33a2a"/><path d="M6 5.5l7.5 5.5L6 16.500z" fill="#fcfaf5"/><path d="M15 7.500h1.500v7H15z" fill="#f2c14e"/></svg>Anvol Works</a><a href="/">Video<span> sounds</span></a><a href="/find/">Find<span> buyers</span></a><a href="/find/" aria-current="page">Find<span> buyers</span></a><a href="/games/">Game<span> sounds</span></a><a href="/3d-models/">3D<span> models</span></a><a href="/agent-check">Agent check</a></nav></header>
+<main class="wrap"><div class="hero"><h1>Your daily watch</h1><p class="lead" style="margin:16px 0 32px">Save this page. The address is your key. Anyone who has it can see the results and change the words.</p>
+<div class="desk"><form class="ask" id="ask"><label>What you sell, in a buyer's words<input id="words" required minlength="2" maxlength="80" autocomplete="off"></label><label>Rivals people leave, up to three<input id="rivals" maxlength="80" autocomplete="off"></label><button class="btn" id="go">Save</button></form><p class="say" id="say" role="status">Opening</p><ul class="hits" id="hits"></ul></div></div>
+<section><div class="two"><h2>Read it elsewhere</h2><div class="stack"><p class="soft">Feed, for Slack, Zapier or a reader</p><div class="code"><pre id="feed"></pre></div><p class="soft">Ask your agent, with find-buyers connected</p><div class="code"><pre id="say2"></pre></div><p class="small">Wrong words, a problem or a refund: <a href="mailto:chris@anvol.dev">chris@anvol.dev</a></p></div></div></section></main>
+<footer class="wrap"><div class="foot"><nav aria-label="More"><a href="/find/">Find buyers</a><a href="/find/guides/social-listening-mcp-servers">Tools compared</a><a href="https://github.com/ChrisWu132/find-buyers">GitHub</a><a href="/find/privacy">Privacy</a><a href="mailto:chris@anvol.dev">chris@anvol.dev</a></nav><p>Made by Anvol, Inc. Updated December 22, 2026. Not affiliated with Hacker News, Bluesky or Lemmy.</p></div></footer>
+<script>
+const $ = (s) => document.querySelector(s), el = (t, text) => { const e = document.createElement(t); if (text) e.textContent = text; return e; };
+const post = (path, body) => fetch("/find/api/" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error); return d; });
+const split = (s) => s.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 3);
+const show = (list) => $("#hits").replaceChildren(...list.map((f) => { const li = el("li"), p = el("p"), b = el("b", f.kind === "asking" ? "Asking" : "Unhappy"), a = el("a", "Open the post"); a.href = f.url; a.target = "_blank"; a.rel = "noopener noreferrer nofollow"; p.append(b, `  ${f.why}. ${f.source}, ${f.date}. `, a); li.append(el("q", f.quote), p); return li; }));
+const key = location.hash.slice(1), fill = (w) => { $("#words").value ||= w.words.join(", "); $("#rivals").value ||= w.rivals.join(", "); show(w.found);
+  $("#say").textContent = !w.active ? `This watch ended on ${w.ends}` : !w.words.length ? `Type what you sell and press Save. It runs until ${w.ends}` : `${w.last_checked ? `${w.found.length} found. Last checked ${new Date(w.last_checked).toLocaleString()}` : "Saved. The first results come within a few hours"}. Runs until ${w.ends}`; };
+$("#feed").textContent = `${location.origin}/find/feed?key=${key}`; $("#say2").textContent = `Read my find-buyers watch, key ${key}. Show me the new people and draft a reply for each.`;
+post("read", { key }).then(fill, (e) => ($("#say").textContent = e.message));
+$("#ask").onsubmit = async (e) => { e.preventDefault(); $("#go").disabled = true; try { fill(await post("set", { key, words: split($("#words").value), rivals: split($("#rivals").value) })); } catch (err) { $("#say").textContent = err.message; } $("#go").disabled = false; };
+document.querySelectorAll(".code").forEach((c) => { const b = document.createElement("button"); b.type = "button"; b.textContent = "Copy"; b.onclick = async () => { await navigator.clipboard.writeText(c.querySelector("pre").textContent); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); }; c.append(b); });
+</script>
+</html>

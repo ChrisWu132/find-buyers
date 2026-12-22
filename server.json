@@ -1,0 +1,11 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ChrisWu132/find-buyers-social-listening",
+  "title": "Find Buyers",
+  "description": "Find people asking for your product or leaving a rival: Hacker News, Bluesky, Lemmy. Leads, no key.",
+  "version": "0.1.0",
+  "websiteUrl": "https://anvolworks.com/find/",
+  "repository": { "url": "https://github.com/ChrisWu132/find-buyers", "source": "github" },
+  "remotes": [{ "type": "streamable-http", "url": "https://anvolworks.com/find/mcp" }],
+  "icons": [{ "src": "https://anvolworks.com/find/icon.png", "mimeType": "image/png", "sizes": ["512x512"] }]
+}

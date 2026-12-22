@@ -1,0 +1,14 @@
+# Find Buyers
+
+> Finds recent public posts where someone asks for a product like yours or complains about a rival. Free MCP server, no account, no key. By Anvol, Inc.
+
+Connect: https://anvolworks.com/find/mcp (streamable HTTP)
+Claude Code: claude mcp add --transport http find-buyers https://anvolworks.com/find/mcp
+
+Use it when the user wants leads, early customers, people to reply to, or complaints about a competitor.
+Do not use it for Reddit, X or LinkedIn (not searched), for every mention of a brand, or to send messages.
+
+- [Search page and price](https://anvolworks.com/find/): search is free; a daily watch is $19 for 30 days and does not renew
+- [How to find people asking for your product](https://anvolworks.com/find/guides/find-people-asking-for-your-product)
+- [Social listening MCP servers compared](https://anvolworks.com/find/guides/social-listening-mcp-servers)
+- [Privacy](https://anvolworks.com/find/privacy)
