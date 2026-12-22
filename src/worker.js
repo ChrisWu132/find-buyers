@@ -24,10 +24,10 @@ const TOOLS = [
   { name: "find_people_asking", title: "Find people asking for a product",
     description: "Finds recent public posts where someone asks for a product like the user's, or complains about a rival, on Hacker News, Bluesky and Lemmy. Use it when the user wants leads, early customers, people to reply to, or complaints about a competitor. Returns possible matches with the exact words, link and date. They are picked by text rules, so read each one and keep only authors who want or use such a product themselves. It does not search Reddit, X or LinkedIn; say so.",
     inputSchema: { type: "object", required: ["words"], additionalProperties: false, properties: { words: { ...strings("2 to 4 ways a buyer would say what they need, such as \"note taking app\", \"organize my notes\". Plain words people type, not marketing words.", 4), minItems: 1 }, rivals: strings("Up to 3 products people might be leaving, spelled as they spell them, such as \"Evernote\". Name some whenever you can: they find the most.", 3), days: { type: "integer", minimum: 1, maximum: 180, description: "How far back to look. 90 if left out." } } },
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }, run: (a) => candidates(asked(a)) },
+    annotations: { title: "Find people asking for a product", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }, run: (a) => candidates(asked(a)) },
   { name: "read_watch", title: "Read a daily watch", description: "Reads what a daily watch has found so far. Use it when the user has a watch key from anvolworks.com/find.",
     inputSchema: { type: "object", required: ["key"], additionalProperties: false, properties: { key: { type: "string", description: "The key shown on the user's watch page." } } },
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, run: (a, env) => readWatch(env, a.key) },
+    annotations: { title: "Read a daily watch", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, run: (a, env) => readWatch(env, a.key) },
 ];
 const INFO = { name: "find-buyers", title: "Find Buyers", version: "0.1.0", websiteUrl: "https://anvolworks.com/find/" };
 
