@@ -14,7 +14,7 @@ No account and no key. You can also try it at https://anvolworks.com/find/.
 
 For each post: the exact words, why it was picked, where it is, the date and the link. It searches Hacker News, Bluesky and Lemmy, up to 180 days back. It does not search Reddit, X or LinkedIn.
 
-`find_people_asking` picks posts with plain text rules (`src/find.js`), and your agent does the final reading. The web page and the paid daily watch use a small model for that step. In our tests about one result in four was still not a buyer, so read the quote before you reply.
+`find_people_asking` picks posts with plain text rules (`src/find.js`), and your agent does the final reading. The web page and the paid daily watch use a small model for that step. In our tests about one result in four was still not a buyer, so read the quote before you reply. It can also find nobody: when we searched for buyers of our own agent check, there were none.
 
 It never posts or messages anyone.
 
