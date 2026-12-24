@@ -78,7 +78,7 @@ const feed = (w) => `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><c
 
 export default {
   async fetch(req, env, ctx) {
-    const url = new URL(req.url); if (url.pathname === BASE) return Response.redirect(`${url.origin}${BASE}/`, 301);
+    const url = new URL(req.url); if (url.pathname === BASE) return Response.redirect(`${url.origin}${BASE}/${url.search}`, 301);
     const path = url.pathname.slice(BASE.length), secret = { "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" };
     if (path === "/mcp") {
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
