@@ -2,7 +2,7 @@
 // Every rule is plain text matching, so each result can say why it was picked.
 const UA = { "user-agent": "find-buyers/0.1 (+https://anvolworks.com/find/)" };
 const strip = (s) => String(s || "").replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&#x2F;/g, "/").replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-const get = async (url) => { const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(7000) }); if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`); return r.json(); };
+const get = async (url, wait = 7000) => { const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(wait) }); if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`); return r.json(); };
 const q = encodeURIComponent;
 
 export const SOURCES = {
@@ -11,7 +11,8 @@ export const SOURCES = {
   Bluesky: async (phrase, since) => (await get(`https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${q(phrase)}&since=${new Date(since).toISOString()}&sort=latest&limit=80`)).posts
     .filter((p) => !p.record.langs || p.record.langs.some((l) => l.startsWith("en")))
     .map((p) => ({ url: `https://bsky.app/profile/${p.author.handle}/post/${p.uri.split("/").pop()}`, by: p.author.handle, at: p.record.createdAt, title: "", text: strip(p.record.text) })),
-  Lemmy: async (phrase, since) => { const r = await get(`https://lemmy.world/api/v3/search?q=${q(phrase)}&type_=All&sort=New&limit=20`); return [
+  // Its own search took 1 to 10 seconds for 13 of 14 words we timed, and 20 for the last.
+  Lemmy: async (phrase, since) => { const r = await get(`https://lemmy.world/api/v3/search?q=${q(phrase)}&type_=All&sort=New&limit=50`, 12000); return [
     ...r.posts.map(({ post, creator }) => ({ url: post.ap_id, by: creator.name, at: post.published, title: strip(post.name), text: strip(post.body) })),
     ...r.comments.map(({ comment, creator, post }) => ({ url: comment.ap_id, by: creator.name, at: comment.published, title: "", text: strip(comment.content), on: strip(post.name) }))].filter((x) => Date.parse(x.at) > since); },
 };
@@ -47,12 +48,16 @@ export function judge(post, { words, rivals }) {
   return best;
 }
 
-// Up to 12 phrases in 3 places plus 6 model calls stays under the 50 requests one Worker run may make.
+// At most 12 phrases in 2 places, 7 on Lemmy and 6 model calls: under the 50 requests one Worker run may make.
 export const phrases = ({ words, rivals }) => {
   const all = [...rivals.flatMap((r) => [`${r} alternative`, r]), ...words.flatMap((w) => [w, `looking for ${w}`])];
   for (const more of ["recommend", "best", "need", "which", "suggestions"]) for (const w of words) all.push(`${more} ${w}`);
   return all.slice(0, 12);
 };
+// Lemmy allows 100 searches per address in 10 minutes. "looking for X" there only returns posts that "X" returns too, so it gets the bare names.
+const ONLY_NAMES = new Set(["Lemmy"]);
+// A Worker waits for 6 answers at a time and a queued request's timer already runs, so 3 sources get 2 each and a slow one cannot use up the others' time.
+const AT_ONCE = 2;
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const RULES = `You check public posts for someone who sells a product. For each numbered post decide whether its AUTHOR is a possible buyer right now.
@@ -77,22 +82,25 @@ const show = ({ source, url, by, at, kind, why, quote, on }) => ({ kind, why, qu
 
 // Everything that might fit, picked by the text rules only. An agent reads these itself.
 export async function gather({ words, rivals = [], days = 90 }, sources = SOURCES, now = Date.now()) {
-  const since = now - days * 864e5, seen = new Map(), answered = new Set();
-  await Promise.all(Object.entries(sources).flatMap(([source, search]) => phrases({ words, rivals }).map(async (p) => {
-    let posts; try { posts = await search(p, since); answered.add(source); } catch (e) { console.error(String(e)); return; }
+  const since = now - days * 864e5, seen = new Map(), answered = new Set(), missed = new Set();
+  await Promise.all(Object.entries(sources).flatMap(([source, search]) => { const todo = ONLY_NAMES.has(source) ? [...rivals, ...words] : phrases({ words, rivals }); return Array.from({ length: AT_ONCE }, async () => { while (todo.length) {
+    // After an error this half stops asking, so a source that is down or says "too many" is left alone.
+    let posts; try { posts = await search(todo.shift(), since); answered.add(source); } catch (e) { console.error(source, String(e)); missed.add(source); return; }
     for (const post of posts) if (/^https:\/\//.test(post.url) && !seen.has(post.url)) { const hint = judge(post, { words, rivals }); seen.set(post.url, hint && { source, ...post, ...hint, why: `${hint.kind === "asking" ? "Asks" : "Complains"} ("${hint.matched}") about ${hint.topic}` }); }
-  })));
+  } }); }));
   const failed = Object.keys(sources).filter((s) => !answered.has(s));
   if (!answered.size) throw new Error("no source answered");
   const people = new Set();
   const maybe = [...seen.values()].filter(Boolean).sort((a, b) => b.score - a.score || Date.parse(b.at) - Date.parse(a.at)).filter((h) => !people.has(h.source + h.by) && people.add(h.source + h.by));
-  return { maybe, posts_read: seen.size, days, sources_not_answering: failed };
+  return { maybe, posts_read: seen.size, days, sources_not_answering: failed, sources_partly_answering: [...missed].filter((s) => answered.has(s)) };
 }
-export const candidates = async (ask, sources) => { const { maybe, ...rest } = await gather(ask, sources); return { ...rest, possible: maybe.slice(0, 40).map(show) }; };
+export const unchecked = ({ maybe, ...rest }) => ({ ...rest, possible: maybe.slice(0, 40).map(show) });
+export const candidates = async (ask, sources) => unchecked(await gather(ask, sources));
 
 // The same, with a small model removing the ones that are not buyers.
-export async function find(ask, ai, sources = SOURCES, now = Date.now()) {
-  const { maybe, ...rest } = await gather(ask, sources, now), top = maybe.slice(0, 48);
+export const find = async (ask, ai, sources = SOURCES, now = Date.now()) => checked(ask, ai, await gather(ask, sources, now));
+export async function checked(ask, ai, { maybe, ...rest }) {
+  const top = maybe.slice(0, 48);
   const found = top.length ? await check(ai, top, { words: ask.words, rivals: ask.rivals || [] }) : [];
   return { ...rest, found: found.sort((a, b) => (a.kind === b.kind ? Date.parse(b.at) - Date.parse(a.at) : a.kind === "asking" ? -1 : 1)).slice(0, 25).map(show) };
 }

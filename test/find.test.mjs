@@ -22,6 +22,11 @@ test("one bad source does not lose the others, and unsafe links are dropped", as
   const r = await find(ask, ai, { good: async () => [post(1, "I'm looking for a note taking app, what do you use?"), { ...post(2, "I'm looking for a note taking app, anyone?"), url: "javascript:alert(1)" }], bad: async () => { throw new Error("down"); } });
   assert.deepEqual(r.found.map((f) => f.url), ["https://example.com/1"]); assert.deepEqual(r.sources_not_answering, ["bad"]);
 });
+test("a slow or failing source takes no time from the others, is left alone, and is named", async () => {
+  let open = 0, most = 0, bad = 0, n = 0; const slow = async () => { most = Math.max(most, ++open); await new Promise((r) => setTimeout(r, 5)); open--; return []; };
+  const r = await find(ask, ai, { slow, down: async () => { bad++; throw new Error("rate limit"); }, partly: async () => { if (n++) return []; throw new Error("timeout"); } });
+  assert.equal(most, 2); assert.equal(bad, 2); assert.deepEqual([r.sources_not_answering, r.sources_partly_answering], [["down"], ["partly"]]);
+});
 test("one run stays under 50 requests", () => assert.ok(phrases({ words: ["a1", "b1"], rivals: ["c1", "d1"] }).length * 3 + 6 < 50));
 
 function env() {
@@ -45,6 +50,24 @@ test("the daily run fills a watch once a day, and skips stopped or ended ones", 
     const n = calls; await worker.scheduled({}, e); assert.equal(calls, n);
     e.db.exec("UPDATE watches SET due = 0, stopped = 1"); await worker.scheduled({}, e); assert.equal(calls, n);
     e.db.exec("UPDATE watches SET stopped = 0, ends = 5"); await worker.scheduled({}, e); assert.equal(calls, n); assert.equal(e.db.prepare("SELECT COUNT(*) n FROM finds").get().n, 0);
+  } finally { globalThis.fetch = real; }
+});
+test("a watch says which source it could not search, and looks at its first 90 days again the next day", async () => {
+  const e = env(), key = (await call(e, `/start?session_id=${session}`)).headers.get("location").split("#")[1]; await call(e, "/api/set", { key, words: ["note taking app"] });
+  const real = globalThis.fetch, since = []; let up = false; globalThis.fetch = async (u) => { const s = new URL(u).searchParams.get("since"); if (s) since.push(Math.round((Date.now() - Date.parse(s)) / 864e5)); if (!up && String(u).includes("lemmy")) return new Response("{}", { status: 400 }); return Response.json({ hits: [], posts: [], comments: [] }); };
+  const read = async () => (await call(e, "/api/read", { key })).json(), feed = async () => (await call(e, `/feed?key=${key}`)).text(), run = async () => { e.db.exec("UPDATE watches SET due = 0"); since.length = 0; await worker.scheduled({}, e); };
+  try {
+    await run(); assert.deepEqual((await read()).sources_not_answering, ["Lemmy"]); assert.match(await feed(), /Not searched on .*Lemmy/);
+    up = true; await run(); assert.equal(since[0], 90); assert.deepEqual((await read()).sources_not_answering, []); assert.ok(!(await feed()).includes("Lemmy"));
+    await run(); assert.equal(since[0], 4);
+  } finally { globalThis.fetch = real; }
+});
+test("a web search asks the sources once when the model fails, and is not kept when a source is missing", async () => {
+  const e = env(), real = globalThis.fetch; let calls = 0, up = false; globalThis.fetch = async (u) => { calls++; if (!up && String(u).includes("lemmy")) return new Response("{}", { status: 400 }); return Response.json({ hits: [{ objectID: "7", author: "ann", created_at: new Date().toISOString(), comment_text: "I'm looking for a note taking app, what do you use?" }], posts: [], comments: [] }); };
+  const go = async () => { calls = 0; return (await call(e, "/api/search", { words: ["note taking app"] })).json(); };
+  try {
+    assert.deepEqual((await go()).sources_not_answering, ["Lemmy"]); const once = calls; up = true; assert.deepEqual((await go()).sources_not_answering, []); await go(); assert.equal(calls, 0);
+    e.db.exec("DELETE FROM searches"); e.AI = { run: async () => { throw new Error("used up"); } }; const r = await go(); assert.equal(r.checked, false); assert.equal(r.found.length, 1); assert.ok(calls <= once);
   } finally { globalThis.fetch = real; }
 });
 test("feed escapes what strangers wrote", async () => {

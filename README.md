@@ -16,6 +16,8 @@ For each post: the exact words, why it was picked, where it is, the date and the
 
 `find_people_asking` picks posts with plain text rules (`src/find.js`), and your agent does the final reading. The web page and the paid daily watch use a small model for that step. In our tests about one result in four was still not a buyer, so read the quote before you reply. It can also find nobody: when we searched for buyers of our own agent check, there were none.
 
+When a source did not answer, the result says so: `sources_not_answering` was not searched at all, `sources_partly_answering` only for some of the words. The web page, the watch page and the feed say it too.
+
 It never posts or messages anyone.
 
 ## Daily watch

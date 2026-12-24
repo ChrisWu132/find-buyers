@@ -50,10 +50,11 @@ if (new URLSearchParams(location.search).has("us")) document.querySelectorAll('a
 const post = (path, body) => fetch("/find/api/" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error); return d; });
 const split = (s) => s.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 3);
 const show = (list) => $("#hits").replaceChildren(...list.map((f) => { const li = el("li"), p = el("p"), b = el("b", f.kind === "asking" ? "Asking" : "Unhappy"), a = el("a", "Open the post"); a.href = f.url; a.target = "_blank"; a.rel = "noopener noreferrer nofollow"; p.append(b, `  ${f.why}. ${f.source}, ${f.date}. `, a); li.append(el("q", f.quote), p); return li; }));
+const gaps = (r) => (r.sources_not_answering.length ? `. Not searched this time, no answer: ${r.sources_not_answering.join(", ")}` : "") + (r.sources_partly_answering.length ? `. Only partly searched this time: ${r.sources_partly_answering.join(", ")}` : "");
 $("#ask").onsubmit = async (e) => {
   e.preventDefault(); $("#go").disabled = true; $("#hits").replaceChildren(); $("#say").textContent = "Reading posts. This takes about 15 seconds";
   try { const r = await post("search", { words: split($("#words").value), rivals: split($("#rivals").value) }), n = r.found.length;
-    $("#say").textContent = (n ? `${n} ${n === 1 ? "person" : "people"} in ${r.posts_read} posts from the last 90 days` : `Nobody in ${r.posts_read} posts from the last 90 days. Try the words a buyer would type, or a bigger rival`) + (r.checked ? "" : ". Our checker is resting today, so expect more misses") + (r.sources_not_answering.length ? `. Not answering: ${r.sources_not_answering.join(", ")}` : ""); show(r.found);
+    $("#say").textContent = (n ? `${n} ${n === 1 ? "person" : "people"} in ${r.posts_read} posts from the last 90 days` : `Nobody in ${r.posts_read} posts from the last 90 days. Try the words a buyer would type, or a bigger rival`) + (r.checked ? "" : ". Our checker is resting today, so expect more misses") + gaps(r); show(r.found);
   } catch (err) { $("#say").textContent = err.message; } $("#go").disabled = false;
 };
 document.querySelectorAll(".code").forEach((c) => { const b = document.createElement("button"); b.type = "button"; b.textContent = "Copy"; b.onclick = async () => { await navigator.clipboard.writeText(c.querySelector("pre").textContent); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); }; c.append(b); });
