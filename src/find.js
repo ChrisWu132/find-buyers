@@ -58,6 +58,8 @@ export const phrases = ({ words, rivals }) => {
 const ONLY_NAMES = new Set(["Lemmy"]);
 // A Worker waits for 6 answers at a time and a queued request's timer already runs, so 3 sources get 2 each and a slow one cannot use up the others' time.
 const AT_ONCE = 2;
+// Each source may start new requests for this long, so a slow one ends in under 25 seconds with what it has.
+const START_WITHIN = 12000;
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const RULES = `You check public posts for someone who sells a product. For each numbered post decide whether its AUTHOR is a possible buyer right now.
@@ -82,8 +84,9 @@ const show = ({ source, url, by, at, kind, why, quote, on }) => ({ kind, why, qu
 
 // Everything that might fit, picked by the text rules only. An agent reads these itself.
 export async function gather({ words, rivals = [], days = 90 }, sources = SOURCES, now = Date.now()) {
-  const since = now - days * 864e5, seen = new Map(), answered = new Set(), missed = new Set();
+  const since = now - days * 864e5, began = Date.now(), seen = new Map(), answered = new Set(), missed = new Set();
   await Promise.all(Object.entries(sources).flatMap(([source, search]) => { const todo = ONLY_NAMES.has(source) ? [...rivals, ...words] : phrases({ words, rivals }); return Array.from({ length: AT_ONCE }, async () => { while (todo.length) {
+    if (Date.now() - began > START_WITHIN) { missed.add(source); return; }
     // After an error this half stops asking, so a source that is down or says "too many" is left alone.
     let posts; try { posts = await search(todo.shift(), since); answered.add(source); } catch (e) { console.error(source, String(e)); missed.add(source); return; }
     for (const post of posts) if (/^https:\/\//.test(post.url) && !seen.has(post.url)) { const hint = judge(post, { words, rivals }); seen.set(post.url, hint && { source, ...post, ...hint, why: `${hint.kind === "asking" ? "Asks" : "Complains"} ("${hint.matched}") about ${hint.topic}` }); }

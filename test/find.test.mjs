@@ -27,6 +27,11 @@ test("a slow or failing source takes no time from the others, is left alone, and
   const r = await find(ask, ai, { slow, down: async () => { bad++; throw new Error("rate limit"); }, partly: async () => { if (n++) return []; throw new Error("timeout"); } });
   assert.equal(most, 2); assert.equal(bad, 2); assert.deepEqual([r.sources_not_answering, r.sources_partly_answering], [["down"], ["partly"]]);
 });
+test("a source that keeps answering slowly is cut short and named", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() }); let n = 0;
+  const r = await find(ask, ai, { slow: async () => { n++; t.mock.timers.tick(5000); return []; } });
+  assert.ok(n < 6); assert.deepEqual(r.sources_partly_answering, ["slow"]);
+});
 test("one run stays under 50 requests", () => assert.ok(phrases({ words: ["a1", "b1"], rivals: ["c1", "d1"] }).length * 3 + 6 < 50));
 
 function env() {
