@@ -8,7 +8,8 @@
   "compatibility_date": "2026-10-01",
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
   "ai": { "binding": "AI" },
-  "observability": { "enabled": true },
+  // Invocation logs hold the visitor's IP address. Our own messages and errors are still logged.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "triggers": { "crons": ["*/10 * * * *"] },
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "4021", "simple": { "limit": 8, "period": 60 } }],
   "d1_databases": [
