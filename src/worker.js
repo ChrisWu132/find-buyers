@@ -1,6 +1,6 @@
 // Finds people asking for a product. MCP server, one search page and a paid daily watch.
 import { candidates, checked, find, gather, unchecked } from "./find.js";
-import { count } from "./usage.js";
+import { count, known } from "./usage.js";
 
 const BASE = "/find", DAY = 864e5, TERM = 30 * DAY, HOUR = 36e5, FREE_CHECKS = 12;
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, OPTIONS" };
@@ -104,7 +104,7 @@ export default {
         if (run) return Response.json(await run(), { headers: secret });
       }
     } catch (e) { if (!(e instanceof BadInput)) console.error(e.stack); return Response.json({ error: e instanceof BadInput ? e.message : "That did not work. Try again in a minute." }, { status: e instanceof BadInput ? 400 : 500, headers: secret }); }
-    url.pathname = path || "/"; return env.ASSETS.fetch(new Request(url, req));
+    url.pathname = path || "/"; return known(await env.ASSETS.fetch(new Request(url, req)), req, env);
   },
   // Every 10 minutes: the one watch that has waited longest, once a day each. Old data goes.
   async scheduled(_, env) {
