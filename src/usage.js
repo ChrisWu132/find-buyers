@@ -30,3 +30,20 @@ export function known(res, req, env) {
   if (!mine(req, env)) return res;
   const out = new Response(res.body, res); out.headers.set("x-ours", "1"); return out;
 }
+
+// How far a visitor got on the search page, sent by the page itself, so a program that only fetches the page never counts as a person. Words only from this list: nothing the visitor typed.
+// ran: the script ran. hand: first touch, key or scroll. search: a search was started. people, nobody, error: how it ended. offer: the way to go on was on the screen. demo: they touched the demo. free, pay, listed: which way they took.
+const STEP = /^(ran|hand|search|people|nobody|error|offer|demo|free|pay|listed)$/;
+// "mozilla" is a real browser, "browser-claim" only says it is one. The short form of program() in video-sound-effects/src/usage.js.
+const program = (req) => {
+  const ua = (req.headers.get("user-agent") || "").toLowerCase(), to = req.headers.get("sec-fetch-dest");
+  if (/(?<!cu)bot|crawl|spider|slurp|preview|headlesschrome|lighthouse/.test(ua)) return "bot:other";
+  if (!ua.startsWith("mozilla/")) return short(ua.split(/[\/\s]/)[0], 40);
+  return to === "document" || (to === "empty" && req.headers.get("sec-fetch-site") === "same-origin") ? "mozilla" : "browser-claim";
+};
+const save = (env, ctx, req, what) => { if (env.USAGE) ctx.waitUntil(env.USAGE.prepare(ADD).bind(new Date().toISOString().slice(0, 10), "find-buyers", mine(req, env), program(req), what).run().catch((e) => console.error(String(e)))); };
+export const opened = (env, ctx, req) => save(env, ctx, req, "page:open:find");
+export async function step(env, ctx, req) {
+  const what = (await req.text()).slice(0, 20); if (STEP.test(what)) save(env, ctx, req, `page:step:find:${what}`);
+  return new Response(null, { status: 204 });
+}

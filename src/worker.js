@@ -1,6 +1,6 @@
 // Finds people asking for a product. MCP server, one search page and a paid daily watch.
 import { candidates, checked, find, gather, unchecked } from "./find.js";
-import { count, known } from "./usage.js";
+import { count, known, opened, step } from "./usage.js";
 
 const BASE = "/find", DAY = 864e5, TERM = 30 * DAY, HOUR = 36e5, FREE_CHECKS = 12;
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, OPTIONS" };
@@ -97,6 +97,7 @@ export default {
     try {
       if (path === "/start") return new Response(null, { status: 302, headers: { ...secret, location: `${BASE}/watch#${await start(url.searchParams.get("session_id"), env)}` } });
       if (path === "/feed") return new Response(feed(await readWatch(env, url.searchParams.get("key"))), { headers: { ...secret, "content-type": "application/rss+xml; charset=utf-8" } });
+      if (path === "/step" && req.method === "POST") return await step(env, ctx, req);
       if (path.startsWith("/api/")) {
         if (req.method !== "POST") return new Response("Use POST.", { status: 405 });
         if (path === "/api/search" && !(await env.LIMIT.limit({ key: `s${req.headers.get("cf-connecting-ip")}` })).success) throw new BadInput("That was a lot of searches. Wait a minute and try again.");
@@ -104,6 +105,7 @@ export default {
         if (run) return Response.json(await run(), { headers: secret });
       }
     } catch (e) { if (!(e instanceof BadInput)) console.error(e.stack); return Response.json({ error: e instanceof BadInput ? e.message : "That did not work. Try again in a minute." }, { status: e instanceof BadInput ? 400 : 500, headers: secret }); }
+    if (path === "/" && req.method === "GET") opened(env, ctx, req);
     url.pathname = path || "/"; return known(await env.ASSETS.fetch(new Request(url, req)), req, env);
   },
   // Every 10 minutes: the one watch that has waited longest, once a day each. Old data goes.

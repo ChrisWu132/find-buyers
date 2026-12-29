@@ -92,3 +92,11 @@ test("a watch that fails waits its turn, keeps its first 90 days and does not bl
   assert.ok(asked.some((u) => u.includes("first")) && asked.some((u) => u.includes("second")));
   assert.equal(e.db.prepare("SELECT COUNT(*) n FROM watches WHERE last_run = 0 AND due > 0").get().n, 2);
 });
+test("counts how far a visitor got, and nothing they typed", async () => {
+  const rows = [], e = { ...env(), USAGE: { prepare: () => ({ bind: (...a) => ({ run: async () => { rows.push(a); } }) }) } }, browser = { "user-agent": "Mozilla/5.0", "sec-fetch-dest": "document" };
+  const go = (path, init) => worker.fetch(new Request("https://anvolworks.com/find" + path, init), e, { waitUntil() {} });
+  await go("/", { headers: browser }); await go("/privacy", { headers: browser });
+  assert.equal((await go("/step", { method: "POST", body: "pay", headers: { ...browser, "sec-fetch-dest": "empty", "sec-fetch-site": "same-origin" } })).status, 204);
+  await go("/step?us=1", { method: "POST", body: "offer", headers: browser }); await go("/step", { method: "POST", body: "my secret product", headers: browser }); await go("/", { headers: { "user-agent": "curl/8" } });
+  assert.deepEqual(rows.map((r) => r.slice(2)), [[0, "mozilla", "page:open:find"], [0, "mozilla", "page:step:find:pay"], [1, "mozilla", "page:step:find:offer"], [0, "curl", "page:open:find"]]);
+});
